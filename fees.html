@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Fees - GreenLeaf Nursery</title>
+  <link rel="stylesheet" href="../css/style.css"/>
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="logo"><span class="logo-icon">🌿</span><span class="logo-text">GreenLeaf</span></div>
+    <nav>
+      <a href="../index.html" class="nav-item"><span>🏠</span> Dashboard</a>
+      <a href="students.html" class="nav-item"><span>👶</span> Students</a>
+      <a href="staff.html" class="nav-item"><span>👩‍🏫</span> Staff</a>
+      <a href="attendance.html" class="nav-item"><span>📋</span> Attendance</a>
+      <a href="fees.html" class="nav-item active"><span>💰</span> Fees</a>
+      <a href="notices.html" class="nav-item"><span>📢</span> Notices</a>
+    </nav>
+    <div class="sidebar-footer">v1.0 &copy; 2024</div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <h1 class="page-title">💰 Fees</h1>
+      <div class="topbar-right"><span class="user-badge">👤 Admin</span></div>
+    </header>
+
+    <div class="toolbar">
+      <input type="text" class="search-input" id="search" placeholder="🔍 Search student..."/>
+      <select id="filter-status" style="padding:9px 12px;border-radius:8px;border:1.5px solid #e2e8f0;font-family:Nunito,sans-serif;font-size:14px;">
+        <option value="">All</option><option>Paid</option><option>Pending</option>
+      </select>
+      <button class="btn" onclick="openModal()">+ Add Payment</button>
+    </div>
+
+    <div class="page-content">
+      <!-- Summary -->
+      <div style="display:flex;gap:16px;margin-bottom:20px;flex-wrap:wrap;" id="fee-summary"></div>
+
+      <div class="card">
+        <table class="data-table">
+          <thead>
+            <tr><th>#</th><th>Student</th><th>Amount (₹)</th><th>Month</th><th>Date</th><th>Status</th><th>Actions</th></tr>
+          </thead>
+          <tbody id="fees-list"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <div class="modal-overlay" id="modal">
+    <div class="modal">
+      <h2 id="modal-title">Add Payment</h2>
+      <div class="form-grid">
+        <div class="form-group full">
+          <label>Student *</label>
+          <select id="f-student"></select>
+        </div>
+        <div class="form-group"><label>Amount (₹) *</label><input id="f-amount" type="number" placeholder="e.g. 1500"/></div>
+        <div class="form-group"><label>Month *</label>
+          <select id="f-month">
+            <option>January</option><option>February</option><option>March</option><option>April</option>
+            <option>May</option><option>June</option><option>July</option><option>August</option>
+            <option>September</option><option>October</option><option>November</option><option>December</option>
+          </select>
+        </div>
+        <div class="form-group"><label>Date *</label><input id="f-date" type="date"/></div>
+        <div class="form-group"><label>Status</label>
+          <select id="f-status"><option>Paid</option><option>Pending</option></select>
+        </div>
+        <div class="form-group"><label>Note</label><input id="f-note" placeholder="Optional note"/></div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-danger" onclick="closeModal()">Cancel</button>
+        <button class="btn" onclick="savePayment()">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="../js/storage.js"></script>
+  <script>
+    let editId = null;
+
+    function populateStudentDropdown() {
+      const sel = document.getElementById('f-student');
+      const students = getAll('students').filter(s => s.status === 'Active');
+      sel.innerHTML = students.map(s => `<option value="${s.id}">${s.name} (${s.cls})</option>`).join('');
+    }
+
+    function renderSummary() {
+      const fees = getAll('fees');
+      const total = fees.reduce((s,f) => s + (parseFloat(f.amount)||0), 0);
+      const paid = fees.filter(f=>f.status==='Paid').reduce((s,f) => s + (parseFloat(f.amount)||0), 0);
+      const pending = fees.filter(f=>f.status==='Pending').reduce((s,f) => s + (parseFloat(f.amount)||0), 0);
+      document.getElementById('fee-summary').innerHTML = `
+        <div class="stat-card green" style="padding:14px 20px;gap:10px;">
+          <div class="stat-icon" style="font-size:22px;">💰</div>
+          <div><div class="stat-num" style="font-size:20px;">₹${total.toLocaleString()}</div><div class="stat-label">Total</div></div>
+        </div>
+        <div class="stat-card blue" style="padding:14px 20px;gap:10px;">
+          <div class="stat-icon" style="font-size:22px;">✅</div>
+          <div><div class="stat-num" style="font-size:20px;">₹${paid.toLocaleString()}</div><div class="stat-label">Paid</div></div>
+        </div>
+        <div class="stat-card red" style="padding:14px 20px;gap:10px;">
+          <div class="stat-icon" style="font-size:22px;">⏳</div>
+          <div><div class="stat-num" style="font-size:20px;">₹${pending.toLocaleString()}</div><div class="stat-label">Pending</div></div>
+        </div>`;
+    }
+
+    function render() {
+      const q = document.getElementById('search').value.toLowerCase();
+      const fs = document.getElementById('filter-status').value;
+      let fees = getAll('fees').filter(f => {
+        return (!q || (f.studentName||'').toLowerCase().includes(q)) && (!fs || f.status === fs);
+      });
+      const tbody = document.getElementById('fees-list');
+      if (!fees.length) { tbody.innerHTML = '<tr><td colspan="7" class="empty">No fee records found.</td></tr>'; return; }
+      tbody.innerHTML = fees.reverse().map((f,i) => `
+        <tr>
+          <td>${i+1}</td>
+          <td><strong>${f.studentName || '-'}</strong></td>
+          <td>₹${parseFloat(f.amount).toLocaleString()}</td>
+          <td>${f.month}</td>
+          <td>${f.date}</td>
+          <td><span class="badge ${f.status==='Paid'?'badge-green':'badge-orange'}">${f.status}</span></td>
+          <td>
+            <button class="btn-sm" onclick="editFee('${f.id}')">✏️ Edit</button>
+            <button class="btn-sm" style="background:#fde8e8;color:#e53e3e;margin-left:4px;" onclick="delFee('${f.id}')">🗑️ Delete</button>
+          </td>
+        </tr>`).join('');
+      renderSummary();
+    }
+
+    function openModal(r=true) {
+      if (r) { editId = null; clearForm(); document.getElementById('modal-title').textContent = 'Add Payment'; }
+      populateStudentDropdown();
+      document.getElementById('modal').classList.add('open');
+    }
+    function closeModal() { document.getElementById('modal').classList.remove('open'); editId = null; }
+    function clearForm() {
+      document.getElementById('f-amount').value = '';
+      document.getElementById('f-note').value = '';
+      document.getElementById('f-date').value = new Date().toISOString().split('T')[0];
+      document.getElementById('f-status').value = 'Paid';
+      const m = new Date().toLocaleString('default',{month:'long'});
+      document.getElementById('f-month').value = m;
+    }
+
+    function savePayment() {
+      const studSel = document.getElementById('f-student');
+      const amount = document.getElementById('f-amount').value.trim();
+      if (!amount) { alert('Amount is required!'); return; }
+      const students = getAll('students');
+      const stud = students.find(s => s.id === studSel.value);
+      const data = {
+        studentId: studSel.value,
+        studentName: stud ? stud.name : '',
+        amount, month: document.getElementById('f-month').value,
+        date: document.getElementById('f-date').value,
+        status: document.getElementById('f-status').value,
+        note: document.getElementById('f-note').value.trim(),
+      };
+      if (editId) updateItem('fees', editId, data);
+      else addItem('fees', data);
+      closeModal(); render();
+    }
+
+    function editFee(id) {
+      const f = getById('fees', id);
+      if (!f) return;
+      editId = id;
+      populateStudentDropdown();
+      document.getElementById('f-student').value = f.studentId;
+      document.getElementById('f-amount').value = f.amount;
+      document.getElementById('f-month').value = f.month;
+      document.getElementById('f-date').value = f.date;
+      document.getElementById('f-status').value = f.status;
+      document.getElementById('f-note').value = f.note || '';
+      document.getElementById('modal-title').textContent = 'Edit Payment';
+      openModal(false);
+    }
+
+    function delFee(id) {
+      if (confirm('Delete this fee record?')) { deleteItem('fees', id); render(); }
+    }
+
+    document.getElementById('search').addEventListener('input', render);
+    document.getElementById('filter-status').addEventListener('change', render);
+    renderSummary();
+    render();
+  </script>
+</body>
+</html>

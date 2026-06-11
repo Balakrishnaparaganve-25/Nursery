@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Attendance - GreenLeaf Nursery</title>
+  <link rel="stylesheet" href="../css/style.css"/>
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="logo"><span class="logo-icon">🌿</span><span class="logo-text">GreenLeaf</span></div>
+    <nav>
+      <a href="../index.html" class="nav-item"><span>🏠</span> Dashboard</a>
+      <a href="students.html" class="nav-item"><span>👶</span> Students</a>
+      <a href="staff.html" class="nav-item"><span>👩‍🏫</span> Staff</a>
+      <a href="attendance.html" class="nav-item active"><span>📋</span> Attendance</a>
+      <a href="fees.html" class="nav-item"><span>💰</span> Fees</a>
+      <a href="notices.html" class="nav-item"><span>📢</span> Notices</a>
+    </nav>
+    <div class="sidebar-footer">v1.0 &copy; 2024</div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <h1 class="page-title">📋 Attendance</h1>
+      <div class="topbar-right"><span class="user-badge">👤 Admin</span></div>
+    </header>
+
+    <div class="toolbar">
+      <label style="font-weight:700;color:#64748b;">Date:</label>
+      <input type="date" id="att-date" style="padding:9px 12px;border-radius:8px;border:1.5px solid #e2e8f0;font-family:Nunito,sans-serif;font-size:14px;"/>
+      <select id="att-cls" style="padding:9px 12px;border-radius:8px;border:1.5px solid #e2e8f0;font-family:Nunito,sans-serif;font-size:14px;">
+        <option value="">All Classes</option>
+        <option>Nursery A</option><option>Nursery B</option><option>LKG</option><option>UKG</option>
+      </select>
+      <button class="btn" onclick="saveAttendance()">💾 Save Attendance</button>
+    </div>
+
+    <div class="page-content">
+      <div id="att-summary" style="display:flex;gap:16px;margin-bottom:16px;flex-wrap:wrap;"></div>
+      <div class="att-grid" id="att-grid"></div>
+    </div>
+  </main>
+
+  <script src="../js/storage.js"></script>
+  <script>
+    const dateInput = document.getElementById('att-date');
+    dateInput.value = new Date().toISOString().split('T')[0];
+
+    function getAttStatus(studentId, date) {
+      const records = getAll('attendance');
+      const found = records.find(r => r.studentId === studentId && r.date === date);
+      return found ? found.status : 'Present';
+    }
+
+    function render() {
+      const date = dateInput.value;
+      const cls = document.getElementById('att-cls').value;
+      let students = getAll('students').filter(s => s.status === 'Active' && (!cls || s.cls === cls));
+      const grid = document.getElementById('att-grid');
+      if (!students.length) { grid.innerHTML = '<p style="color:#64748b;">No active students found.</p>'; return; }
+
+      grid.innerHTML = students.map(s => `
+        <div class="att-card">
+          <div class="att-name">${s.name}</div>
+          <div style="font-size:12px;color:#64748b;">${s.cls}</div>
+          <select id="att-${s.id}" onchange="updateSummary()">
+            <option value="Present" ${getAttStatus(s.id, date) === 'Present' ? 'selected' : ''}>✅ Present</option>
+            <option value="Absent" ${getAttStatus(s.id, date) === 'Absent' ? 'selected' : ''}>❌ Absent</option>
+            <option value="Late" ${getAttStatus(s.id, date) === 'Late' ? 'selected' : ''}>🕐 Late</option>
+          </select>
+        </div>`).join('');
+
+      window._attStudents = students;
+      updateSummary();
+    }
+
+    function updateSummary() {
+      const students = window._attStudents || [];
+      let present = 0, absent = 0, late = 0;
+      students.forEach(s => {
+        const v = document.getElementById('att-'+s.id)?.value;
+        if (v === 'Present') present++;
+        else if (v === 'Absent') absent++;
+        else if (v === 'Late') late++;
+      });
+      document.getElementById('att-summary').innerHTML = `
+        <div class="stat-card green" style="padding:14px 20px;gap:10px;">
+          <div class="stat-icon" style="font-size:22px;">✅</div>
+          <div><div class="stat-num" style="font-size:20px;">${present}</div><div class="stat-label">Present</div></div>
+        </div>
+        <div class="stat-card red" style="padding:14px 20px;gap:10px;">
+          <div class="stat-icon" style="font-size:22px;">❌</div>
+          <div><div class="stat-num" style="font-size:20px;">${absent}</div><div class="stat-label">Absent</div></div>
+        </div>
+        <div class="stat-card orange" style="padding:14px 20px;gap:10px;">
+          <div class="stat-icon" style="font-size:22px;">🕐</div>
+          <div><div class="stat-num" style="font-size:20px;">${late}</div><div class="stat-label">Late</div></div>
+        </div>`;
+    }
+
+    function saveAttendance() {
+      const date = dateInput.value;
+      const students = window._attStudents || [];
+      // Remove existing records for this date
+      let all = getAll('attendance').filter(r => r.date !== date);
+      students.forEach(s => {
+        const status = document.getElementById('att-'+s.id)?.value || 'Present';
+        all.push({ id: Date.now().toString() + s.id, studentId: s.id, studentName: s.name, date, status });
+      });
+      saveAll('attendance', all);
+      alert('✅ Attendance saved for ' + date);
+    }
+
+    dateInput.addEventListener('change', render);
+    document.getElementById('att-cls').addEventListener('change', render);
+    render();
+  </script>
+</body>
+</html>

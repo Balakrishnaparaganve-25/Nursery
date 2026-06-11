@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Students - GreenLeaf Nursery</title>
+  <link rel="stylesheet" href="../css/style.css"/>
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="logo"><span class="logo-icon">🌿</span><span class="logo-text">GreenLeaf</span></div>
+    <nav>
+      <a href="../index.html" class="nav-item"><span>🏠</span> Dashboard</a>
+      <a href="students.html" class="nav-item active"><span>👶</span> Students</a>
+      <a href="staff.html" class="nav-item"><span>👩‍🏫</span> Staff</a>
+      <a href="attendance.html" class="nav-item"><span>📋</span> Attendance</a>
+      <a href="fees.html" class="nav-item"><span>💰</span> Fees</a>
+      <a href="notices.html" class="nav-item"><span>📢</span> Notices</a>
+    </nav>
+    <div class="sidebar-footer">v1.0 &copy; 2024</div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <h1 class="page-title">👶 Students</h1>
+      <div class="topbar-right"><span class="user-badge">👤 Admin</span></div>
+    </header>
+
+    <div class="toolbar">
+      <input type="text" class="search-input" id="search" placeholder="🔍 Search by name..."/>
+      <select id="filter-cls" style="padding:9px 12px;border-radius:8px;border:1.5px solid #e2e8f0;font-family:Nunito,sans-serif;font-size:14px;">
+        <option value="">All Classes</option>
+        <option>Nursery A</option>
+        <option>Nursery B</option>
+        <option>LKG</option>
+        <option>UKG</option>
+      </select>
+      <button class="btn" onclick="openModal()">+ Add Student</button>
+    </div>
+
+    <div class="page-content">
+      <div class="card">
+        <table class="data-table">
+          <thead>
+            <tr><th>#</th><th>Name</th><th>Age</th><th>Class</th><th>Parent</th><th>Phone</th><th>Status</th><th>Actions</th></tr>
+          </thead>
+          <tbody id="student-list"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <!-- Modal -->
+  <div class="modal-overlay" id="modal">
+    <div class="modal">
+      <h2 id="modal-title">Add Student</h2>
+      <div class="form-grid">
+        <div class="form-group"><label>Full Name *</label><input id="f-name" placeholder="e.g. Aarav Sharma"/></div>
+        <div class="form-group"><label>Age *</label><input id="f-age" type="number" min="1" max="10" placeholder="e.g. 4"/></div>
+        <div class="form-group"><label>Class *</label>
+          <select id="f-cls"><option>Nursery A</option><option>Nursery B</option><option>LKG</option><option>UKG</option></select>
+        </div>
+        <div class="form-group"><label>Status</label>
+          <select id="f-status"><option>Active</option><option>Inactive</option></select>
+        </div>
+        <div class="form-group"><label>Parent Name</label><input id="f-parent" placeholder="e.g. Raj Sharma"/></div>
+        <div class="form-group"><label>Phone</label><input id="f-phone" placeholder="e.g. 9876543210"/></div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-danger" onclick="closeModal()">Cancel</button>
+        <button class="btn" onclick="saveStudent()">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="../js/storage.js"></script>
+  <script>
+    let editId = null;
+
+    function render() {
+      const q = document.getElementById('search').value.toLowerCase();
+      const cls = document.getElementById('filter-cls').value;
+      let students = getAll('students').filter(s => {
+        return (!q || s.name.toLowerCase().includes(q)) && (!cls || s.cls === cls);
+      });
+      const tbody = document.getElementById('student-list');
+      if (!students.length) {
+        tbody.innerHTML = '<tr><td colspan="8" class="empty">No students found.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = students.map((s, i) => `
+        <tr>
+          <td>${i+1}</td>
+          <td><strong>${s.name}</strong></td>
+          <td>${s.age}</td>
+          <td><span class="badge badge-green">${s.cls}</span></td>
+          <td>${s.parent || '-'}</td>
+          <td>${s.phone || '-'}</td>
+          <td><span class="badge ${s.status === 'Active' ? 'badge-green' : 'badge-red'}">${s.status}</span></td>
+          <td>
+            <button class="btn-sm" onclick="editStudent('${s.id}')">✏️ Edit</button>
+            <button class="btn-sm" style="background:#fde8e8;color:#e53e3e;margin-left:4px;" onclick="delStudent('${s.id}')">🗑️ Delete</button>
+          </td>
+        </tr>`).join('');
+    }
+
+    function openModal(reset=true) {
+      if (reset) { editId = null; clearForm(); document.getElementById('modal-title').textContent = 'Add Student'; }
+      document.getElementById('modal').classList.add('open');
+    }
+    function closeModal() { document.getElementById('modal').classList.remove('open'); editId = null; }
+
+    function clearForm() {
+      ['f-name','f-age','f-parent','f-phone'].forEach(id => document.getElementById(id).value = '');
+      document.getElementById('f-cls').value = 'Nursery A';
+      document.getElementById('f-status').value = 'Active';
+    }
+
+    function saveStudent() {
+      const name = document.getElementById('f-name').value.trim();
+      const age = document.getElementById('f-age').value.trim();
+      if (!name || !age) { alert('Name and Age are required!'); return; }
+      const data = {
+        name, age, cls: document.getElementById('f-cls').value,
+        status: document.getElementById('f-status').value,
+        parent: document.getElementById('f-parent').value.trim(),
+        phone: document.getElementById('f-phone').value.trim(),
+      };
+      if (editId) { updateItem('students', editId, data); }
+      else { addItem('students', data); }
+      closeModal(); render();
+    }
+
+    function editStudent(id) {
+      const s = getById('students', id);
+      if (!s) return;
+      editId = id;
+      document.getElementById('f-name').value = s.name;
+      document.getElementById('f-age').value = s.age;
+      document.getElementById('f-cls').value = s.cls;
+      document.getElementById('f-status').value = s.status;
+      document.getElementById('f-parent').value = s.parent || '';
+      document.getElementById('f-phone').value = s.phone || '';
+      document.getElementById('modal-title').textContent = 'Edit Student';
+      openModal(false);
+    }
+
+    function delStudent(id) {
+      if (confirm('Delete this student?')) { deleteItem('students', id); render(); }
+    }
+
+    document.getElementById('search').addEventListener('input', render);
+    document.getElementById('filter-cls').addEventListener('change', render);
+    render();
+  </script>
+</body>
+</html>

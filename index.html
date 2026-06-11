@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>GreenLeaf Nursery Management</title>
+  <link rel="stylesheet" href="css/style.css"/>
+</head>
+<body>
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="logo">
+      <span class="logo-icon">🌿</span>
+      <span class="logo-text">GreenLeaf</span>
+    </div>
+    <nav>
+      <a href="index.html" class="nav-item active"><span>🏠</span> Dashboard</a>
+      <a href="pages/students.html" class="nav-item"><span>👶</span> Students</a>
+      <a href="pages/staff.html" class="nav-item"><span>👩‍🏫</span> Staff</a>
+      <a href="pages/attendance.html" class="nav-item"><span>📋</span> Attendance</a>
+      <a href="pages/fees.html" class="nav-item"><span>💰</span> Fees</a>
+      <a href="pages/notices.html" class="nav-item"><span>📢</span> Notices</a>
+    </nav>
+    <div class="sidebar-footer">v1.0 &copy; 2024</div>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="main">
+    <header class="topbar">
+      <h1 class="page-title">Dashboard</h1>
+      <div class="topbar-right">
+        <span class="date-badge" id="today-date"></span>
+        <span class="user-badge">👤 Admin</span>
+      </div>
+    </header>
+
+    <!-- Stats Cards -->
+    <section class="stats-grid">
+      <div class="stat-card green">
+        <div class="stat-icon">👶</div>
+        <div>
+          <div class="stat-num" id="stat-students">0</div>
+          <div class="stat-label">Total Students</div>
+        </div>
+      </div>
+      <div class="stat-card blue">
+        <div class="stat-icon">👩‍🏫</div>
+        <div>
+          <div class="stat-num" id="stat-staff">0</div>
+          <div class="stat-label">Staff Members</div>
+        </div>
+      </div>
+      <div class="stat-card orange">
+        <div class="stat-icon">📋</div>
+        <div>
+          <div class="stat-num" id="stat-present">0</div>
+          <div class="stat-label">Present Today</div>
+        </div>
+      </div>
+      <div class="stat-card red">
+        <div class="stat-icon">💰</div>
+        <div>
+          <div class="stat-num" id="stat-fees">₹0</div>
+          <div class="stat-label">Fees Collected</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Recent Students + Notices -->
+    <section class="two-col">
+      <div class="card">
+        <div class="card-header">
+          <h2>Recent Students</h2>
+          <a href="pages/students.html" class="btn-sm">View All</a>
+        </div>
+        <table class="data-table">
+          <thead><tr><th>Name</th><th>Age</th><th>Class</th><th>Status</th></tr></thead>
+          <tbody id="recent-students"><tr><td colspan="4" class="empty">No students yet.</td></tr></tbody>
+        </table>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <h2>Latest Notices</h2>
+          <a href="pages/notices.html" class="btn-sm">View All</a>
+        </div>
+        <ul class="notice-list" id="notice-preview">
+          <li class="empty">No notices yet.</li>
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <script src="js/storage.js"></script>
+  <script>
+    document.getElementById('today-date').textContent = new Date().toDateString();
+    // Stats
+    const students = getAll('students');
+    const staff = getAll('staff');
+    const fees = getAll('fees');
+    const attendance = getAll('attendance');
+    const today = new Date().toISOString().split('T')[0];
+
+    document.getElementById('stat-students').textContent = students.length;
+    document.getElementById('stat-staff').textContent = staff.length;
+
+    const todayAtt = attendance.filter(a => a.date === today && a.status === 'Present');
+    document.getElementById('stat-present').textContent = todayAtt.length;
+
+    const totalFees = fees.reduce((s, f) => s + (parseFloat(f.amount) || 0), 0);
+    document.getElementById('stat-fees').textContent = '₹' + totalFees.toLocaleString();
+
+    // Recent students
+    const tbody = document.getElementById('recent-students');
+    if (students.length) {
+      tbody.innerHTML = students.slice(-5).reverse().map(s => `
+        <tr>
+          <td>${s.name}</td>
+          <td>${s.age}</td>
+          <td>${s.cls}</td>
+          <td><span class="badge ${s.status === 'Active' ? 'badge-green' : 'badge-red'}">${s.status}</span></td>
+        </tr>`).join('');
+    }
+
+    // Notices
+    const notices = getAll('notices');
+    const nl = document.getElementById('notice-preview');
+    if (notices.length) {
+      nl.innerHTML = notices.slice(-5).reverse().map(n => `
+        <li><strong>${n.title}</strong><br><small>${n.date}</small></li>`).join('');
+    }
+  </script>
+</body>
+</html>

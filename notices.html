@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Notices - GreenLeaf Nursery</title>
+  <link rel="stylesheet" href="../css/style.css"/>
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="logo"><span class="logo-icon">🌿</span><span class="logo-text">GreenLeaf</span></div>
+    <nav>
+      <a href="../index.html" class="nav-item"><span>🏠</span> Dashboard</a>
+      <a href="students.html" class="nav-item"><span>👶</span> Students</a>
+      <a href="staff.html" class="nav-item"><span>👩‍🏫</span> Staff</a>
+      <a href="attendance.html" class="nav-item"><span>📋</span> Attendance</a>
+      <a href="fees.html" class="nav-item"><span>💰</span> Fees</a>
+      <a href="notices.html" class="nav-item active"><span>📢</span> Notices</a>
+    </nav>
+    <div class="sidebar-footer">v1.0 &copy; 2024</div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <h1 class="page-title">📢 Notices</h1>
+      <div class="topbar-right"><span class="user-badge">👤 Admin</span></div>
+    </header>
+
+    <div class="toolbar">
+      <input type="text" class="search-input" id="search" placeholder="🔍 Search notices..."/>
+      <button class="btn" onclick="openModal()">+ Add Notice</button>
+    </div>
+
+    <div class="page-content">
+      <div id="notices-container" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:18px;"></div>
+    </div>
+  </main>
+
+  <div class="modal-overlay" id="modal">
+    <div class="modal">
+      <h2 id="modal-title">Add Notice</h2>
+      <div class="form-grid">
+        <div class="form-group full"><label>Title *</label><input id="f-title" placeholder="e.g. School Closed on Monday"/></div>
+        <div class="form-group"><label>Date *</label><input id="f-date" type="date"/></div>
+        <div class="form-group"><label>Category</label>
+          <select id="f-cat"><option>General</option><option>Holiday</option><option>Event</option><option>Urgent</option></select>
+        </div>
+        <div class="form-group full"><label>Message *</label><textarea id="f-msg" placeholder="Write the notice message here..."></textarea></div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-danger" onclick="closeModal()">Cancel</button>
+        <button class="btn" onclick="saveNotice()">Post Notice</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="../js/storage.js"></script>
+  <script>
+    let editId = null;
+
+    const catColors = {
+      General: 'badge-blue', Holiday: 'badge-green', Event: 'badge-orange', Urgent: 'badge-red'
+    };
+
+    function render() {
+      const q = document.getElementById('search').value.toLowerCase();
+      let notices = getAll('notices').filter(n => !q || n.title.toLowerCase().includes(q) || n.message.toLowerCase().includes(q));
+      const cont = document.getElementById('notices-container');
+      if (!notices.length) { cont.innerHTML = '<p style="color:#64748b;font-style:italic;">No notices found.</p>'; return; }
+      cont.innerHTML = notices.reverse().map(n => `
+        <div class="card" style="border-top:4px solid var(--green);">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:8px;">
+            <h3 style="font-size:15px;font-weight:700;">${n.title}</h3>
+            <span class="badge ${catColors[n.cat]||'badge-blue'}">${n.cat||'General'}</span>
+          </div>
+          <p style="font-size:13px;color:#64748b;margin-bottom:10px;">📅 ${n.date}</p>
+          <p style="font-size:14px;color:#334155;line-height:1.6;">${n.message}</p>
+          <div style="display:flex;gap:8px;margin-top:14px;">
+            <button class="btn-sm" onclick="editNotice('${n.id}')">✏️ Edit</button>
+            <button class="btn-sm" style="background:#fde8e8;color:#e53e3e;" onclick="delNotice('${n.id}')">🗑️ Delete</button>
+          </div>
+        </div>`).join('');
+    }
+
+    function openModal(r=true) {
+      if (r) {
+        editId = null;
+        document.getElementById('f-title').value = '';
+        document.getElementById('f-msg').value = '';
+        document.getElementById('f-date').value = new Date().toISOString().split('T')[0];
+        document.getElementById('f-cat').value = 'General';
+        document.getElementById('modal-title').textContent = 'Add Notice';
+      }
+      document.getElementById('modal').classList.add('open');
+    }
+    function closeModal() { document.getElementById('modal').classList.remove('open'); editId = null; }
+
+    function saveNotice() {
+      const title = document.getElementById('f-title').value.trim();
+      const message = document.getElementById('f-msg').value.trim();
+      if (!title || !message) { alert('Title and Message are required!'); return; }
+      const data = { title, message, date: document.getElementById('f-date').value, cat: document.getElementById('f-cat').value };
+      if (editId) updateItem('notices', editId, data);
+      else addItem('notices', data);
+      closeModal(); render();
+    }
+
+    function editNotice(id) {
+      const n = getById('notices', id);
+      if (!n) return;
+      editId = id;
+      document.getElementById('f-title').value = n.title;
+      document.getElementById('f-msg').value = n.message;
+      document.getElementById('f-date').value = n.date;
+      document.getElementById('f-cat').value = n.cat || 'General';
+      document.getElementById('modal-title').textContent = 'Edit Notice';
+      openModal(false);
+    }
+
+    function delNotice(id) {
+      if (confirm('Delete this notice?')) { deleteItem('notices', id); render(); }
+    }
+
+    document.getElementById('search').addEventListener('input', render);
+    render();
+  </script>
+</body>
+</html>
